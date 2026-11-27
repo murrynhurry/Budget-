@@ -190,7 +190,13 @@ input.num{font-family:var(--f-num)}
 .tx .what b{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{padding:22px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:16px}
 .monthnav{display:flex;align-items:center;gap:8px}
-.catedit{display:grid;grid-template-columns:minmax(0,1fr) 96px auto auto;gap:8px;align-items:center;margin-bottom:6px}
+.catedit.catedit{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;margin:0;border-bottom:2px dotted var(--line)}
+.catedit>input[data-cat-name]{order:1;flex:1 1 calc(100% - 50px);min-width:0}
+.catedit>.x{order:2;flex:0 0 auto}
+.catedit>input[data-cat-limit]{order:3;flex:0 0 96px}
+.catedit>.mergesel,.catedit>.pill{order:4}
+.mergesel{flex:1 1 0;min-width:0;font-size:.82rem;padding:7px 10px;color:var(--muted)}
+.catedit{display:grid;grid-template-columns:minmax(0,1fr) 64px auto auto;gap:8px;align-items:center;margin-bottom:6px}
 .chk{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;color:var(--muted);font-weight:700;cursor:pointer}
 .chk input{width:auto;accent-color:var(--lav)}
 .pill.share{background:var(--lav-soft);color:var(--lav)}
@@ -1359,7 +1365,7 @@ function viewSpending(){
       <div class="btiles">${lrows}<button type="button" class="btile addtile" data-act="catNew"><span style="font-size:1.6rem;line-height:1">+</span><span class="small" style="font-weight:700">Add category</span></button></div>
       <details class="acct-edit" id="catEdit" style="margin-top:16px"><summary>Edit categories &amp; limits</summary>
       <div style="margin-top:10px">
-      ${catsSorted().map(c=>`<div class="catedit"><input data-cat-name="${c.id}" value="${esc(c.name)}" aria-label="Category name"><input class="num" data-cat-limit="${c.id}" inputmode="decimal" value="${c.limit||""}" placeholder="Limit" aria-label="Monthly limit for ${esc(c.name)}">${c.shared?`<span class="pill share">Shared</span>`:`<span></span>`}<button class="x" data-act="delCat" data-id="${c.id}" aria-label="Delete ${esc(c.name)}">×</button></div>`).join("")}
+      ${catsSorted().map(c=>`<div class="catedit"><input data-cat-name="${c.id}" value="${esc(c.name)}" aria-label="Category name"><input class="num" data-cat-limit="${c.id}" inputmode="decimal" value="${c.limit||""}" placeholder="Limit" aria-label="Monthly limit for ${esc(c.name)}">${c.shared?`<span class="pill share">Shared</span>`:`<select class="mergesel" data-merge="${c.id}" aria-label="Merge ${esc(c.name)} into another category"><option value="">Merge into…</option>${S.categories.filter(x=>!x.shared&&x.id!==c.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>`}<button class="x" data-act="delCat" data-id="${c.id}" aria-label="Delete ${esc(c.name)}">×</button></div>`).join("")}
       <form class="row" id="catForm" style="margin-top:8px"><label class="f">New category<input id="catName" placeholder="e.g. Gym" required></label><label class="f" style="flex:0 1 110px">Limit<input id="catLimit" class="num" inputmode="decimal" placeholder="0"></label><label class="chk" style="padding-bottom:10px"><input type="checkbox" id="catShared">Split with partner</label><button class="btn" type="submit">Add</button></form>
       <p class="muted small" style="margin:8px 0 0"><b>Shared</b> categories are seen by both of you. Their limits stay private: set yours to your share.</p>
       </div></details>
@@ -2031,6 +2037,7 @@ document.addEventListener("input",e=>{
   if(changed){scheduleSave();clearTimeout(inputT);inputT=setTimeout(render,600)}
 });
 document.addEventListener("change",e=>{
+  if(e.target.dataset&&e.target.dataset.merge&&e.target.value){mergeCat(e.target.dataset.merge,e.target.value);return}
   if(e.target.id==="txCat"&&e.target.value==="__new"){const n=prompt("New category name");const id=newCat(n);const keep={amt:$("#txAmt").value,note:$("#txNote").value,date:$("#txDate").value};if(id){render();$("#txAmt").value=keep.amt;$("#txNote").value=keep.note;$("#txDate").value=keep.date;$("#txCat").value=id;toast("Category added")}else e.target.selectedIndex=0;return}
   const t=e.target;
   if(t.id==="txCat")syncSplitRow();
@@ -2059,6 +2066,13 @@ function newCat(name){name=(name||"").trim().slice(0,40);if(!name)return null;
   const c={id:uid(),name,limit:0,shared:false};const i=S.categories.findIndex(x=>x.shared);i<0?S.categories.push(c):S.categories.splice(i,0,c);scheduleSave();return c.id}
 function qaNewSave(){const i=$("#qaNewName");const id=newCat(i&&i.value);if(!id){toast("Type a name");return}QA.cat=id;QA.newing=false;qaSync();render();toast("Category added")}
 const catsSorted=()=>S.categories.filter(c=>!c.shared).concat(S.categories.filter(c=>c.shared));
+function mergeCat(from,to){const a=S.categories.find(c=>c.id===from),b=S.categories.find(c=>c.id===to);if(!a||!b||a.shared||b.shared)return;
+  if(!confirm(`Move everything in "${a.name}" into "${b.name}"?\n\nIts purchases, bills and budget move over, and "${a.name}" is removed. You can undo right after.`))return render();
+  const snap=JSON.stringify(S);
+  (S.tx||[]).forEach(t=>{if(t.cat===from&&t.split==null)t.cat=to});(S.bills||[]).forEach(x=>{if(x.cat===from)x.cat=to});(S.wish||[]).forEach(x=>{if(x.cat===from)x.cat=to});
+  Object.keys(S.merch||{}).forEach(k=>{if(S.merch[k]===from)S.merch[k]=to});
+  b.limit=Math.round((num(b.limit)+num(a.limit))*100)/100;S.categories=S.categories.filter(c=>c.id!==from);
+  if(spendCat===from)spendCat=null;commit(`Merged into ${b.name}`);offerUndo(snap)}
 function qaCats(){
   const since=addDays(todayISO(),-60),cnt={};
   S.tx.forEach(t=>{if(t.date>=since)cnt[t.cat]=(cnt[t.cat]||0)+1});

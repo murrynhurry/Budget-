@@ -290,6 +290,15 @@ details.addform form.row label.f{flex:1 1 45%!important}
 .txw:has(.tx.swiped) .swipe-del,.txw:has(.tx.swiped) .swipe-edit,.txw:has(.tx.dragging) .swipe-del,.txw:has(.tx.dragging) .swipe-edit{opacity:1}
 .txw .tx.swiped,.txw .tx.dragging{background:var(--surface)!important;border-radius:12px}
 .btx{background:transparent}
+#qa{gap:14px}
+#qa .chips{gap:6px}
+#qa .chip{padding:6px 12px;font-size:.85rem}
+#qa .chip.shared::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--lav);margin-left:6px;vertical-align:2px;opacity:1}
+#qa .morechip{border-style:dashed;color:var(--accent);font-weight:700}
+#qaCards,#qa .qa-quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-inline:-18px;padding-inline:18px}
+#qaCards::-webkit-scrollbar,#qa .qa-quick::-webkit-scrollbar{display:none}
+#qaCards .chip,#qa .qa-quick .chip{flex:0 0 auto}
+#qa h3{font-size:.72rem}
 .morebtn{display:none}
 .homehero .hbar{height:12px;border-radius:9px;background:var(--accent-soft);overflow:hidden;margin:14px 0 6px}.homehero .hbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--pig),var(--accent))}
 .ledgerd{margin-top:12px}.ledgerd>summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.88rem;list-style:none}.ledgerd>summary::-webkit-details-marker{display:none}.ledgerd>summary::after{content:" ▾"}.ledgerd[open]>summary::after{content:" ▴"}
@@ -1881,6 +1890,7 @@ document.addEventListener("click",e=>{
     case "editTx":{if(Date.now()-lastSwipe<500)break;if(e.target.closest(".tx.swiped")){e.target.closest(".tx").classList.remove("swiped");break}const t=S.tx.find(x=>x.id===id);if(t)qaOpen(t);break}
     case "qaClose":qaClose();break;
     case "qaSave":qaSave();break;
+    case "qaAllCats":QA.allCats=!QA.allCats;qaSync();break;
     case "qaCat":QA.cat=b.dataset.v;QA.picked=true;qaSync();break;
     case "qaNewCat":QA.newing=true;qaSync();setTimeout(()=>{const i=$("#qaNewName");i&&i.focus()},30);break;
     case "qaNewSave":qaNewSave();break;
@@ -2104,7 +2114,8 @@ function renderCat(){
 function qaSync(){
   {const cs=S.cards||[];$("#qaCardWrap").hidden=!cs.length;
    $("#qaCards").innerHTML=[{id:"",name:"Debit / cash"}].concat(cs).map(c=>`<button type="button" class="chip" data-act="qaCard" data-v="${c.id}" aria-pressed="${(QA.card||"")===c.id}">${esc(c.id?cardLabel(c):c.name)}</button>`).join("")}
-  $("#qaCats").innerHTML=qaCats().map(c=>`<button type="button" class="chip${c.shared?" shared":""}" data-act="qaCat" data-v="${c.id}" aria-pressed="${c.id===QA.cat}">${esc(c.name)}</button>`).join("")+(QA.newing?`<span class="qanew"><input id="qaNewName" placeholder="New category name" maxlength="40" aria-label="New category name"><button type="button" class="chip" data-act="qaNewSave" aria-pressed="true">Add</button></span>`:`<button type="button" class="chip newchip" data-act="qaNewCat">+ New</button>`);
+  const allC=qaCats(),topN=6;let showC=QA.allCats?allC:allC.slice(0,topN);if(QA.cat&&!showC.some(c=>c.id===QA.cat)){const sc=allC.find(c=>c.id===QA.cat);if(sc)showC=showC.concat(sc)}
+  $("#qaCats").innerHTML=showC.map(c=>`<button type="button" class="chip${c.shared?" shared":""}" data-act="qaCat" data-v="${c.id}" aria-pressed="${c.id===QA.cat}">${esc(c.name)}</button>`).join("")+(QA.newing?`<span class="qanew"><input id="qaNewName" placeholder="New category name" maxlength="40" aria-label="New category name"><button type="button" class="chip" data-act="qaNewSave" aria-pressed="true">Add</button></span>`:(QA.allCats||allC.length<=topN?`<button type="button" class="chip newchip" data-act="qaNewCat">+ New</button>`:"")+(allC.length>topN?`<button type="button" class="chip morechip" data-act="qaAllCats">${QA.allCats?"Fewer ▴":"More ("+(allC.length-showC.length)+") ▾"}</button>`:""));
   document.querySelectorAll('[data-act="qaType"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===QA.type));
   document.querySelectorAll('[data-act="qaPaid"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===QA.paid));
   $("#qaPartnerBtn").textContent=pName()+" paid";
@@ -2112,7 +2123,7 @@ function qaSync(){
 }
 function qaOpen(t){
   if(boot!=="ready")return;
-  QA.edit=t?t.id:null;QA.newing=false;QA.picked=!!t;QA.card=t?(t.card||""):(cardById(S.lastCard)?S.lastCard:"");QA.cat=t?t.cat:null;QA.type=t?t.type||"need":"need";QA.paid=t&&t.paidBy==="partner"?"partner":"me";
+  QA.edit=t?t.id:null;QA.newing=false;QA.allCats=false;QA.picked=!!t;QA.card=t?(t.card||""):(cardById(S.lastCard)?S.lastCard:"");QA.cat=t?t.cat:null;QA.type=t?t.type||"need":"need";QA.paid=t&&t.paidBy==="partner"?"partner":"me";
   $("#qaAmt").value=t?num(t.amount):"";$("#qaNote").value=t?t.note||"":"";$("#qaDate").value=t?t.date:todayISO();
   $("#qa h2").textContent=t?"Edit expense":"Add an expense";$("#qa .qa-save").textContent=t?"Save changes":"Add expense";
   qaSync();$("#qaBack").hidden=false;$("#qa").hidden=false;

@@ -294,6 +294,8 @@ details.addform form.row label.f{flex:1 1 45%!important}
 #qa .chips{gap:6px}
 #qa .chip{padding:6px 12px;font-size:.85rem}
 #qa .chip.shared::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--lav);margin-left:6px;vertical-align:2px;opacity:1}
+.chipsub{flex-basis:100%;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 -2px}.chipsub:first-child{margin-top:0}
+#qa .chip.shared{background:var(--lav-soft);border-color:transparent}#qa .chip.shared[aria-pressed="true"]{background:var(--lav);color:#fff}#qa .chip.shared::after{display:none!important}
 #qa .morechip{border-style:dashed;color:var(--accent);font-weight:700}
 #qaCards,#qa .qa-quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-inline:-18px;padding-inline:18px}
 #qaCards::-webkit-scrollbar,#qa .qa-quick::-webkit-scrollbar{display:none}
@@ -1322,7 +1324,7 @@ function viewSpending(){
     <form class="row" id="txForm">
       <label class="f" style="flex:0 1 120px">Amount<input id="txAmt" class="num" inputmode="decimal" placeholder="0.00" required></label>
       <label class="f">What was it?<input id="txNote" placeholder="e.g. Groceries at Save-On"></label>
-      <label class="f">Category<select id="txCat">${S.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__new">+ New category…</option></select></label>
+      <label class="f">Category<select id="txCat">${catsSorted().map(c=>`<option value="${c.id}">${esc(c.name)}${c.shared?" (shared)":""}</option>`).join("")}<option value="__new">+ New category…</option></select></label>
       <label class="f" style="flex:0 1 150px">Date<input id="txDate" type="date" value="${todayISO()}"></label>
       <div class="seg" role="group" aria-label="Need or want"><button type="button" data-act="txType" data-v="need" aria-pressed="true">Need</button><button type="button" data-act="txType" data-v="want" aria-pressed="false">Want</button></div>
       <button class="btn pri" type="submit">Add</button>
@@ -1357,7 +1359,7 @@ function viewSpending(){
       <div class="btiles">${lrows}<button type="button" class="btile addtile" data-act="catNew"><span style="font-size:1.6rem;line-height:1">+</span><span class="small" style="font-weight:700">Add category</span></button></div>
       <details class="acct-edit" id="catEdit" style="margin-top:16px"><summary>Edit categories &amp; limits</summary>
       <div style="margin-top:10px">
-      ${S.categories.map(c=>`<div class="catedit"><input data-cat-name="${c.id}" value="${esc(c.name)}" aria-label="Category name"><input class="num" data-cat-limit="${c.id}" inputmode="decimal" value="${c.limit||""}" placeholder="Limit" aria-label="Monthly limit for ${esc(c.name)}">${c.shared?`<span class="pill share">Shared</span>`:`<span></span>`}<button class="x" data-act="delCat" data-id="${c.id}" aria-label="Delete ${esc(c.name)}">×</button></div>`).join("")}
+      ${catsSorted().map(c=>`<div class="catedit"><input data-cat-name="${c.id}" value="${esc(c.name)}" aria-label="Category name"><input class="num" data-cat-limit="${c.id}" inputmode="decimal" value="${c.limit||""}" placeholder="Limit" aria-label="Monthly limit for ${esc(c.name)}">${c.shared?`<span class="pill share">Shared</span>`:`<span></span>`}<button class="x" data-act="delCat" data-id="${c.id}" aria-label="Delete ${esc(c.name)}">×</button></div>`).join("")}
       <form class="row" id="catForm" style="margin-top:8px"><label class="f">New category<input id="catName" placeholder="e.g. Gym" required></label><label class="f" style="flex:0 1 110px">Limit<input id="catLimit" class="num" inputmode="decimal" placeholder="0"></label><label class="chk" style="padding-bottom:10px"><input type="checkbox" id="catShared">Split with partner</label><button class="btn" type="submit">Add</button></form>
       <p class="muted small" style="margin:8px 0 0"><b>Shared</b> categories are seen by both of you. Their limits stay private: set yours to your share.</p>
       </div></details>
@@ -1373,7 +1375,7 @@ function viewBills(){
   const active=bills.filter(b=>!b.paused), monthly=sum(active,b=>perMonth(b)*(isShared(b.cat)?num(S.split)/100:1));
   const due=dueRestOfMonth(), nx=upcoming(60)[0];
   const cs=S.cards||[], copts=sel=>[`<option value="">Debit / cash</option>`].concat(cs.map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(cardLabel(c))}</option>`)).join("");
-  const opts=sel=>S.categories.map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(c.name)}${c.shared?" (split)":""}</option>`).join("");
+  const opts=sel=>catsSorted().map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(c.name)}${c.shared?" (split)":""}</option>`).join("");
   const BC=["#E35B8F","#9B84E0","#44B38D","#E0843A","#4A90D9","#C0567A"], bcol=t=>BC[[...String(t)].reduce((x,c)=>x+c.charCodeAt(0),0)%BC.length];
   const dueTxt=n=>{if(!n)return "";const d=Math.round((D(n)-D(todayISO()))/864e5);return d===0?"Due today":d===1?"Due tomorrow":d<=7?"Due in "+d+" days":"Due "+whenLabel(n)};
   const brow=b=>{const n=nextDue(b),sh=isShared(b.cat),dd=n?Math.round((D(n)-D(todayISO()))/864e5):99;return `<details class="hrow${b.paused?" paused":""}" data-hrow="${b.id}" ${holdOpen.has(b.id)?"open":""}>
@@ -2056,6 +2058,7 @@ function newCat(name){name=(name||"").trim().slice(0,40);if(!name)return null;
   const ex=S.categories.find(c=>c.name.trim().toLowerCase()===name.toLowerCase());if(ex)return ex.id;
   const c={id:uid(),name,limit:0,shared:false};const i=S.categories.findIndex(x=>x.shared);i<0?S.categories.push(c):S.categories.splice(i,0,c);scheduleSave();return c.id}
 function qaNewSave(){const i=$("#qaNewName");const id=newCat(i&&i.value);if(!id){toast("Type a name");return}QA.cat=id;QA.newing=false;qaSync();render();toast("Category added")}
+const catsSorted=()=>S.categories.filter(c=>!c.shared).concat(S.categories.filter(c=>c.shared));
 function qaCats(){
   const since=addDays(todayISO(),-60),cnt={};
   S.tx.forEach(t=>{if(t.date>=since)cnt[t.cat]=(cnt[t.cat]||0)+1});
@@ -2114,8 +2117,9 @@ function renderCat(){
 function qaSync(){
   {const cs=S.cards||[];$("#qaCardWrap").hidden=!cs.length;
    $("#qaCards").innerHTML=[{id:"",name:"Debit / cash"}].concat(cs).map(c=>`<button type="button" class="chip" data-act="qaCard" data-v="${c.id}" aria-pressed="${(QA.card||"")===c.id}">${esc(c.id?cardLabel(c):c.name)}</button>`).join("")}
-  const allC=qaCats(),topN=6;let showC=QA.allCats?allC:allC.slice(0,topN);if(QA.cat&&!showC.some(c=>c.id===QA.cat)){const sc=allC.find(c=>c.id===QA.cat);if(sc)showC=showC.concat(sc)}
-  $("#qaCats").innerHTML=showC.map(c=>`<button type="button" class="chip${c.shared?" shared":""}" data-act="qaCat" data-v="${c.id}" aria-pressed="${c.id===QA.cat}">${esc(c.name)}</button>`).join("")+(QA.newing?`<span class="qanew"><input id="qaNewName" placeholder="New category name" maxlength="40" aria-label="New category name"><button type="button" class="chip" data-act="qaNewSave" aria-pressed="true">Add</button></span>`:(QA.allCats||allC.length<=topN?`<button type="button" class="chip newchip" data-act="qaNewCat">+ New</button>`:"")+(allC.length>topN?`<button type="button" class="chip morechip" data-act="qaAllCats">${QA.allCats?"Fewer ▴":"More ("+(allC.length-showC.length)+") ▾"}</button>`:""));
+  const allQ=qaCats(),allC=allQ.filter(c=>!c.shared),shC=allQ.filter(c=>c.shared),topN=6;let showC=QA.allCats?allC:allC.slice(0,topN);if(QA.cat&&!showC.some(c=>c.id===QA.cat)){const sc=allC.find(c=>c.id===QA.cat);if(sc)showC=showC.concat(sc)}
+  const chipH=c=>`<button type="button" class="chip${c.shared?" shared":""}" data-act="qaCat" data-v="${c.id}" aria-pressed="${c.id===QA.cat}">${esc(c.name)}</button>`;
+  $("#qaCats").innerHTML=(shC.length?`<span class="chipsub">Mine</span>`:"")+showC.map(chipH).join("")+(QA.newing?`<span class="qanew"><input id="qaNewName" placeholder="New category name" maxlength="40" aria-label="New category name"><button type="button" class="chip" data-act="qaNewSave" aria-pressed="true">Add</button></span>`:(QA.allCats||allC.length<=topN?`<button type="button" class="chip newchip" data-act="qaNewCat">+ New</button>`:"")+(allC.length>topN?`<button type="button" class="chip morechip" data-act="qaAllCats">${QA.allCats?"Fewer ▴":"More ("+(allC.length-showC.length)+") ▾"}</button>`:"")+(shC.length?`<span class="chipsub">Shared with ${esc(pName())}</span>`+shC.map(chipH).join(""):""));
   document.querySelectorAll('[data-act="qaType"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===QA.type));
   document.querySelectorAll('[data-act="qaPaid"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===QA.paid));
   $("#qaPartnerBtn").textContent=pName()+" paid";
